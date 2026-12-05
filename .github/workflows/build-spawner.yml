@@ -67,13 +67,17 @@ jobs:
               source = source.replace("sp.playNotifySound(", "sp.level().playSound(null, sp, ")
               source = source.replace("sp.displayClientMessage(", "sp.sendSystemMessage(")
               source = source.replace("player.displayClientMessage(", "player.sendSystemMessage(")
-              source = source.replace("if (!sp.getInventory().add(book)) sp.drop(book, false);", "if (!sp.getInventory().add(book)) sp.getInventory().placeItemBackInInventory(book);")
-              source = source.replace("if (!sp.getInventory().add(old)) sp.drop(old, false);", "if (!sp.getInventory().add(old)) sp.getInventory().placeItemBackInInventory(old);")
+              source = source.replace("sp.getInventory().placeItemBackInInventory(book);", "sp.drop(book, false);")
+              source = source.replace("sp.getInventory().placeItemBackInInventory(old);", "sp.drop(old, false);")
               source = source.replace("Items.RED_STAINED_GLASS_PANE", "Items.PAPER")
               source = source.replace("net.minecraft.world.level.block.Blocks.RED_STAINED_GLASS_PANE.asItem()", "Items.PAPER")
               source = source.replace("Items.LIGHT_BLUE_STAINED_GLASS_PANE", "Items.PAPER")
               source = source.replace("Items.LIGHT_BLUE_DYE", "Items.PAPER")
               file.write_text(source)
+          # Fail early if the incompatible one-argument API remains.
+          leftovers = [str(p) for p in files if "placeItemBackInInventory(book)" in p.read_text() or "placeItemBackInInventory(old)" in p.read_text()]
+          if leftovers:
+              raise SystemExit("Unpatched inventory calls remain: " + ", ".join(leftovers))
           PY
 
       - name: Set up Gradle
