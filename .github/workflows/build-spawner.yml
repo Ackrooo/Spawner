@@ -5,6 +5,7 @@ on:
     paths:
       - 'spawner-evolution-src (1).zip'
       - '.github/workflows/build-spawner.yml'
+      - '.github/patches/spawner-features.patch.gz.b64'
   workflow_dispatch:
 
 permissions:
