@@ -69,8 +69,8 @@ jobs:
               source = source.replace("player.displayClientMessage(", "player.sendSystemMessage(")
               source = source.replace("if (!sp.getInventory().add(book)) sp.drop(book, false);", "if (!sp.getInventory().add(book)) sp.getInventory().placeItemBackInInventory(book);")
               source = source.replace("if (!sp.getInventory().add(old)) sp.drop(old, false);", "if (!sp.getInventory().add(old)) sp.getInventory().placeItemBackInInventory(old);")
-              source = source.replace("Items.RED_STAINED_GLASS_PANE", "Items.RED_STAINED_GLASS")
-              source = source.replace("Items.LIGHT_BLUE_STAINED_GLASS_PANE", "Items.LIGHT_BLUE_STAINED_GLASS")
+              source = source.replace("Items.RED_STAINED_GLASS_PANE", "net.minecraft.world.level.block.Blocks.RED_STAINED_GLASS_PANE.asItem()")
+              source = source.replace("Items.LIGHT_BLUE_STAINED_GLASS_PANE", "net.minecraft.world.level.block.Blocks.LIGHT_BLUE_STAINED_GLASS_PANE.asItem()")
               file.write_text(source)
           PY
 
