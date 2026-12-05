@@ -56,6 +56,24 @@ jobs:
           fi
           echo "Project directory: $project_dir"
 
+      - name: Patch Minecraft API compatibility in extracted source
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = list(Path("src/main/java").rglob("*.java"))
+          for file in files:
+              source = file.read_text()
+              source = source.replace("sp.playNotifySound(", "sp.level().playSound(null, sp, ")
+              source = source.replace("sp.displayClientMessage(", "sp.sendSystemMessage(")
+              source = source.replace("player.displayClientMessage(", "player.sendSystemMessage(")
+              source = source.replace("if (!sp.getInventory().add(book)) sp.drop(book, false);", "if (!sp.getInventory().add(book)) sp.getInventory().placeItemBackInInventory(book);")
+              source = source.replace("if (!sp.getInventory().add(old)) sp.drop(old, false);", "if (!sp.getInventory().add(old)) sp.getInventory().placeItemBackInInventory(old);")
+              source = source.replace("Items.RED_STAINED_GLASS_PANE", "Items.RED_STAINED_GLASS")
+              source = source.replace("Items.LIGHT_BLUE_STAINED_GLASS_PANE", "Items.LIGHT_BLUE_STAINED_GLASS")
+              file.write_text(source)
+          PY
+
       - name: Set up Gradle
         if: ${{ steps.project.outputs.gradle_version != '' }}
         uses: gradle/actions/setup-gradle@v4
