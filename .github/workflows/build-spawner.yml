@@ -37,15 +37,33 @@ jobs:
           wrapper=$(find source -type f -name gradlew -print -quit)
           if [ -n "$wrapper" ]; then
             project_dir=$(dirname "$wrapper")
-          elif find source -type f \\( -name build.gradle -o -name build.gradle.kts \\) -print -quit | grep -q .; then
-            build_file=$(find source -type f \\( -name build.gradle -o -name build.gradle.kts \\) -print -quit)
+          else
+            build_file=$(find source -type f -name build.gradle -print -quit)
+            if [ -z "$build_file" ]; then
+              build_file=$(find source -type f -name build.gradle.kts -print -quit)
+            fi
+            if [ -z "$build_file" ]; then
+              echo 'No Gradle build files were found in the selected archive.' >&2
+              exit 1
+            fi
             project_dir=$(dirname "$build_file")
           else
             echo 'No Gradle build files were found in the selected archive.' >&2
             exit 1
           fi
           echo "project_dir=$project_dir" >> "$GITHUB_OUTPUT"
+          props="$project_dir/gradle/wrapper/gradle-wrapper.properties"
+          if [ -f "$props" ]; then
+            gradle_version=$(sed -n 's/.*gradle-\\([0-9][^/]*\\)-bin.zip.*/\\1/p' "$props" | head -1)
+            echo "gradle_version=$gradle_version" >> "$GITHUB_OUTPUT"
+          fi
           echo "Project directory: $project_dir"
+
+      - name: Set up Gradle
+        if: ${{ steps.project.outputs.gradle_version != '' }}
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.project.outputs.gradle_version }}
 
       - name: Build Fabric mod
         working-directory: ${{ steps.project.outputs.project_dir }}
