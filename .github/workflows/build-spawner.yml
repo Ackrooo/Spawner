@@ -82,6 +82,13 @@ jobs:
               raise SystemExit("Unpatched inventory calls remain: " + ", ".join(leftovers))
           PY
 
+      - name: Upload source project for feature work
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spawner-Evolution-Source
+          path: source/spawner-evolution/
+          retention-days: 2
+
       - name: Set up Gradle
         if: ${{ steps.project.outputs.gradle_version != '' }}
         uses: gradle/actions/setup-gradle@v4
