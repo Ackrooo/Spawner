@@ -47,14 +47,11 @@ jobs:
               exit 1
             fi
             project_dir=$(dirname "$build_file")
-          else
-            echo 'No Gradle build files were found in the selected archive.' >&2
-            exit 1
           fi
           echo "project_dir=$project_dir" >> "$GITHUB_OUTPUT"
           props="$project_dir/gradle/wrapper/gradle-wrapper.properties"
           if [ -f "$props" ]; then
-            gradle_version=$(sed -n 's/.*gradle-\\([0-9][^/]*\\)-bin.zip.*/\\1/p' "$props" | head -1)
+            gradle_version=$(sed -n 's/.*gradle-\([0-9][^/]*\)-bin.zip.*/\1/p' "$props" | head -1)
             echo "gradle_version=$gradle_version" >> "$GITHUB_OUTPUT"
           fi
           echo "Project directory: $project_dir"
