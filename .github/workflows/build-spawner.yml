@@ -509,35 +509,7 @@ jobs:
               raise SystemExit("Mob selector method insertion point missing.")
           methods = '''\tprivate List<EntityType<?>> selectableMobs() {
           \t\treturn BuiltInRegistries.ENTITY_TYPE.stream()
-          \t\t\t\t.filter(type -> {
-          \t\t\t\t\tString id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
-          \t\t\t\t\tMobCategory category = type.getCategory();
-          \t\t\t\t\tif (category == MobCategory.MISC || category == MobCategory.AMBIENT) return false;
-          \t\t\t\t\tif (id.equals("minecraft:ender_dragon") || id.equals("minecraft:wither")
-          \t\t\t\t\t\t\t|| id.equals("minecraft:warden") || id.equals("minecraft:giant")
-          \t\t\t\t\t\t\t|| id.equals("minecraft:endermite") || id.equals("minecraft:silverfish")
-          \t\t\t\t\t\t\t|| id.equals("minecraft:snow_golem") || id.equals("minecraft:villager")
-          \t\t\t\t\t\t\t|| id.equals("minecraft:wandering_trader") || id.equals("minecraft:allay")
-          \t\t\t\t\t\t\t|| id.equals("minecraft:goat") || id.equals("minecraft:fox")
-          \t\t\t\t\t\t\t|| id.equals("minecraft:cat") || id.equals("minecraft:wolf")
-          \t\t\t\t\t\t\t|| id.equals("minecraft:panda") || id.equals("minecraft:polar_bear")
-          \t\t\t\t\t\t\t|| id.equals("minecraft:dolphin") || id.equals("minecraft:bat")) return false;
-          \t\t\t\t\tif (category == MobCategory.CREATURE || category == MobCategory.WATER_AMBIENT
-          \t\t\t\t\t\t\t|| category == MobCategory.WATER_CREATURE || category == MobCategory.UNDERGROUND_WATER_CREATURE) {
-          \t\t\t\t\t\treturn id.equals("minecraft:cow") || id.equals("minecraft:pig")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:sheep") || id.equals("minecraft:chicken")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:rabbit") || id.equals("minecraft:mooshroom")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:horse") || id.equals("minecraft:donkey")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:mule") || id.equals("minecraft:llama")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:trader_llama") || id.equals("minecraft:bee")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:turtle") || id.equals("minecraft:armadillo")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:sniffer") || id.equals("minecraft:cod")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:salmon") || id.equals("minecraft:pufferfish")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:tropical_fish") || id.equals("minecraft:squid")
-          \t\t\t\t\t\t\t\t|| id.equals("minecraft:glow_squid");
-          \t\t\t\t\t}
-          \t\t\t\t\treturn true;
-          \t\t\t\t})
+          \t\t\t\t.filter(type -> List.of("minecraft:blaze", "minecraft:bogged", "minecraft:breeze", "minecraft:camel_husk", "minecraft:cave_spider", "minecraft:creeper", "minecraft:drowned", "minecraft:elder_guardian", "minecraft:enderman", "minecraft:evoker", "minecraft:ghast", "minecraft:guardian", "minecraft:hoglin", "minecraft:husk", "minecraft:magma_cube", "minecraft:parched", "minecraft:phantom", "minecraft:pillager", "minecraft:ravager", "minecraft:shulker", "minecraft:skeleton", "minecraft:slime", "minecraft:spider", "minecraft:stray", "minecraft:vindicator", "minecraft:warden", "minecraft:witch", "minecraft:wither_skeleton", "minecraft:zoglin", "minecraft:zombie", "minecraft:zombie_horse", "minecraft:zombie_nautilus", "minecraft:zombie_villager", "minecraft:zombified_piglin", "minecraft:cat", "minecraft:chicken", "minecraft:cow", "minecraft:donkey", "minecraft:horse", "minecraft:llama", "minecraft:mooshroom", "minecraft:mule", "minecraft:panda", "minecraft:parrot", "minecraft:pig", "minecraft:polar_bear", "minecraft:rabbit", "minecraft:sheep", "minecraft:skeleton_horse", "minecraft:strider", "minecraft:trader_llama", "minecraft:cod", "minecraft:dolphin", "minecraft:glow_squid", "minecraft:nautilus", "minecraft:pufferfish", "minecraft:salmon", "minecraft:squid", "minecraft:tropical_fish", "minecraft:copper_golem", "minecraft:iron_golem", "minecraft:snow_golem").contains(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString()))
           \t\t\t\t.sorted(Comparator.comparing(type -> type.getDescription().getString()))
           \t\t\t\t.toList();
           \t}
@@ -622,7 +594,7 @@ jobs:
           '''
           s = s.replace(insert_before, methods + insert_before, 1)
           path.write_text(s)
-          print("Added a paginated 100-emerald mob selector filtered to useful drops; excludes no-drop mobs, bosses and passive mobs without useful food/crafting drops. Spawner progression is preserved.")
+          print("Mob selector now uses an explicit allowlist of mobs with useful loot-table drops; excludes no-drop mobs and bosses. Passive mobs remain only when their drops provide food or useful materials. Spawner progression is preserved.")
           PY
 
       - name: Upload source project for feature work
