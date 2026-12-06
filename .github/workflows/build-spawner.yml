@@ -264,6 +264,30 @@ jobs:
           print("Spawner item mob ID now reads the exact mobId field written when the spawner is dropped.")
           PY
 
+      - name: Allow plain spawner items to stack
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("src/main/java/dev/spawnerevo/SpawnerEvolution.java")
+          source = path.read_text()
+          old = 'if (!incomingMob.isEmpty() && incomingMob.equals(existing.mobId) && !incomingJson.isEmpty()) {'
+          new = '''if (incomingJson.isEmpty()) {
+          \t\t\t\t\texisting.stackCount++;
+          \t\t\t\t\tSpawnerStore.markDirty();
+          \t\t\t\t\theld.shrink(1);
+          \t\t\t\t\treturn InteractionResult.SUCCESS;
+          \t\t\t\t}
+          \t\t\t\tif (!incomingMob.isEmpty() && incomingMob.equals(existing.mobId) && !incomingJson.isEmpty()) {'''
+          if source.count(old) != 1:
+              raise SystemExit("Expected carried-spawner condition not found exactly once; refusing to build.")
+          source = source.replace(old, new, 1)
+          if "if (incomingJson.isEmpty())" not in source:
+              raise SystemExit("Plain spawner stack verification failed.")
+          path.write_text(source)
+          print("Plain vanilla spawner items now increment the existing stack.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
