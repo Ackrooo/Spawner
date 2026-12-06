@@ -83,6 +83,92 @@ jobs:
               raise SystemExit("Unpatched inventory calls remain: " + ", ".join(leftovers))
           PY
 
+      - name: Apply actual spawner redesign
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("src/main/java/dev/spawnerevo")
+          def edit(name, replacements):
+              path = root / name
+              text = path.read_text()
+              for old, new in replacements:
+                  if old not in text:
+                      raise SystemExit(f"Expected source text not found in {name}: {old[:100]!r}")
+                  text = text.replace(old, new)
+              path.write_text(text)
+
+          edit("SpawnerMenu.java", [
+              ("Enchantments.EFFICIENCY, Enchantments.FORTUNE, Enchantments.LOOTING, Enchantments.UNBREAKING",
+               "Enchantments.EFFICIENCY, Enchantments.FORTUNE, Enchantments.LOOTING"),
+              ('{"Efficiency", "Fortune", "Looting", "Unbreaking"}', '{"Efficiency", "Fortune", "Looting"}'),
+              ('\t\t\t"Gives a chance for extra full loot rolls.",\n\t\t\t"Reduces upgrade material costs."};',
+               '\t\t\t"Gives a chance for extra full loot rolls."};'),
+              ("slot < S_ENCH + 4", "slot < S_ENCH + 3"),
+              ("e < 4", "e < 3"),
+              ("SpawnerLogic.upgradeCost(d.level + 1, d.unbreaking)", "SpawnerLogic.upgradeCost(d.level + 1)"),
+              ("SpawnerLogic.upgradeCost(target, d.unbreaking)", "SpawnerLogic.upgradeCost(target)"),
+              (', kv("Unbreaking", roman(d.unbreaking))', ''),
+              ('\t\tdouble reduction = SpawnerLogic.costReduction(d.unbreaking);\n\t\tif (reduction > 0) lore.add(t("(Unbreaking: -" + Math.round(reduction * 100) + "% cost)", ChatFormatting.DARK_GRAY));\n', ''),
+              ('container.setItem(S_STORAGE, icon(full ? Items.BARREL : Items.CHEST, t("Storage", ChatFormatting.GOLD),\n\t\t\t\tlines(bar(storedFrac, 24, storedFrac > 0.9 ? ChatFormatting.RED : ChatFormatting.GOLD),\n\t\t\t\t\t\tkv("Stored", fmt(stored) + " / " + fmt(cap)),\n\t\t\t\t\t\tkv("Item types", String.valueOf(d.items.size())),\n\t\t\t\t\t\tkv("Stored XP", fmt(d.xp)))));',
+               'container.setItem(S_STORAGE, icon(Items.SKELETON_SKULL, t("Storage", ChatFormatting.WHITE),\n\t\t\t\tlines(kv("Filled", Math.round(storedFrac * 100) + "%"),\n\t\t\t\t\t\tbar(storedFrac, 18, storedFrac > 0.9 ? ChatFormatting.RED : ChatFormatting.GREEN),\n\t\t\t\t\t\tkv("Items", fmt(stored) + " / " + fmt(cap)),\n\t\t\t\t\t\tkv("Types", String.valueOf(d.items.size())))));'),
+              ('private ItemStack storedIcon(SpawnerData.Stored s) {\n\t\tItemStack display',
+               'private ItemStack storedIcon(SpawnerData.Stored s) {\n\t\tlong cap = SpawnerLogic.capacity(d);\n\t\tdouble share = cap <= 0 ? 0.0 : Math.min(1.0, (double) s.count / cap);\n\t\tItemStack display'),
+              ('kv("Stored", fmt(s.count)),\n\t\t\tt(" ", ChatFormatting.GRAY),',
+               'kv("Stored", fmt(s.count)),\n\t\t\tkv("Capacity share", String.format(Locale.ROOT, "%.1f%%", share * 100)),\n\t\t\tbar(share, 12, share > 0.5 ? ChatFormatting.YELLOW : ChatFormatting.GREEN),\n\t\t\tt(" ", ChatFormatting.GRAY),'),
+              ('case 2 -> Math.round(cfg.lootingExtraRollChancePerLevel * lvl * 100) + "% extra roll chance";\n\t\t\tdefault -> "-" + Math.round(SpawnerLogic.costReduction(lvl) * 100) + "% upgrade cost";',
+               'case 2 -> Math.round(cfg.lootingExtraRollChancePerLevel * lvl * 100) + "% extra roll chance";\n\t\t\tdefault -> "";')
+          ])
+
+          edit("SpawnerData.java", [
+              ("\tpublic int unbreaking;\n", ""),
+              ("\t\t\tcase 3 -> unbreaking;\n", ""),
+              ("\t\t\tcase 3 -> unbreaking = value;\n", "")
+          ])
+
+          edit("SpawnerLogic.java", [
+              ("\tpublic static double costReduction(int unbreaking) {\n\t\treturn Math.min(cfg().maxCostReduction, cfg().unbreakingCostReductionPerLevel * unbreaking);\n\t}\n\n", ""),
+              ("/** Cost to reach {@code targetLevel}, already reduced by the Unbreaking enchantment. */\n\tpublic static List<Cost> upgradeCost(int targetLevel, int unbreaking) {",
+               "/** Cost to reach {@code targetLevel}. */\n\tpublic static List<Cost> upgradeCost(int targetLevel) {"),
+              ("\t\tdouble reduction = costReduction(unbreaking);\n", ""),
+              ("Math.ceil(parsed.count() * multiplier * (1.0 - reduction))", "parsed.count() * multiplier")
+          ])
+
+          edit("SEConfig.java", [
+              ("/** Spawner level required to unlock the Efficiency, Fortune, Looting and Unbreaking slots. */",
+               "/** Spawner level required to unlock the Efficiency, Fortune and Looting slots. */"),
+              ("\tpublic int maxUnbreakingLevel = 3;\n", ""),
+              ("\t/** Unbreaking: each level cuts upgrade material costs by this fraction. */\n\tpublic double unbreakingCostReductionPerLevel = 0.10;\n\t/** Upper bound for the Unbreaking cost reduction. */\n\tpublic double maxCostReduction = 0.50;\n", ""),
+              ("new int[] {1, 2, 3, 4}", "new int[] {1, 2, 3}"),
+              ("\t\t\tcase 3 -> maxUnbreakingLevel;\n", ""),
+              ('new ArrayList<>(List.of("minecraft:iron_ingot*64", "minecraft:gold_ingot*16"))',
+               'new ArrayList<>(List.of("minecraft:iron_ingot*64", "minecraft:diamond*4"))'),
+              ('new ArrayList<>(List.of("minecraft:gold_ingot*64", "minecraft:diamond*8"))',
+               'new ArrayList<>(List.of("minecraft:diamond*16", "minecraft:emerald*8"))'),
+              ("\t\tmaxCostReduction = Math.min(0.95, Math.max(0.0, maxCostReduction));\n", "")
+          ])
+
+          edit("SpawnerStore.java", [
+              ('\t\to.addProperty("unbreaking", d.unbreaking);\n', ""),
+              ('\t\td.unbreaking = getInt(o, "unbreaking", 0);\n', "")
+          ])
+
+          config = root / "SEConfig.java"
+          text = config.read_text()
+          text = text.replace('if (enchantUnlockLevels == null) enchantUnlockLevels = new int[] {1, 2, 3, 4};',
+                              'if (enchantUnlockLevels == null) enchantUnlockLevels = new int[] {1, 2, 3};')
+          config.write_text(text)
+
+          # Existing config files may still contain gold costs. Replace them too.
+          text = config.read_text()
+          text = text.replace('"minecraft:gold_ingot*16"', '"minecraft:diamond*4"')
+          text = text.replace('"minecraft:gold_ingot*64"', '"minecraft:emerald*8"')
+          config.write_text(text)
+
+          print("Applied: 3 enchantments only, no gold costs, skeleton-skull storage meter, per-item capacity percentages.")
+          PY
+
       - name: Verify optional feature patch
         working-directory: ${{ steps.project.outputs.project_dir }}
         run: |
