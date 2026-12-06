@@ -824,6 +824,37 @@ jobs:
           print("Sheep spawners now generate 1-3 white wool per loot roll; Fortune also applies.")
           PY
 
+      - name: Let claimed spawner XP repair Mending gear
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("src/main/java/dev/spawnerevo/SpawnerMenu.java")
+          s = path.read_text()
+          import_line = "import net.minecraft.world.entity.EntityType;\n"
+          if "import net.minecraft.world.entity.ExperienceOrb;" not in s:
+              if s.count(import_line) != 1:
+                  raise SystemExit("Could not locate EntityType import for ExperienceOrb.")
+              s = s.replace(import_line, import_line + "import net.minecraft.world.entity.ExperienceOrb;\n", 1)
+
+          old = """\t\td.xp -= amount;
+          \t\tsp.giveExperiencePoints(amount);
+          \t\treturn amount;"""
+          new = """\t\td.xp -= amount;
+          \t\t// Spawn real vanilla XP orbs at the player so Mending gets first priority,
+          \t\t// with any XP left over going to the player's experience bar.
+          \t\tExperienceOrb.award((ServerLevel) sp.level(), sp.position(), amount);
+          \t\treturn amount;"""
+          if s.count(old) != 1:
+              raise SystemExit("Could not find the exact stored-XP claim implementation.")
+          s = s.replace(old, new, 1)
+          if "ExperienceOrb.award((ServerLevel) sp.level(), sp.position(), amount);" not in s:
+              raise SystemExit("Mending XP award verification failed.")
+          path.write_text(s)
+          print("Claimed spawner XP now uses vanilla XP orbs: Mending repairs eligible gear first, and leftover XP goes to the player.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
