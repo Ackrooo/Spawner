@@ -507,7 +507,7 @@ jobs:
           insert_before = "\tprivate void refreshUpgrade(SEConfig cfg) {\n"
           if s.count(insert_before) != 1:
               raise SystemExit("Mob selector method insertion point missing.")
-          methods = r'''\tprivate List<EntityType<?>> selectableMobs() {
+          methods = '''\tprivate List<EntityType<?>> selectableMobs() {
           \t\treturn BuiltInRegistries.ENTITY_TYPE.stream()
           \t\t\t\t.filter(type -> type.getCategory() != MobCategory.MISC && type.getCategory() != MobCategory.AMBIENT)
           \t\t\t\t.filter(type -> {
