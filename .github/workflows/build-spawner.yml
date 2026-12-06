@@ -800,6 +800,30 @@ jobs:
           print("Flame paper/book slot is now visible only for mobs with cookable food drops; unsupported mobs cannot install it through clicks or shift-click.")
           PY
 
+      - name: Add sheep wool to spawner drops
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("src/main/java/dev/spawnerevo/SpawnerLogic.java")
+          s = path.read_text()
+          marker = """\t\tfor (int r = 0; r < rolls; r++) {
+          \t\t\tif (table != null) {"""
+          replacement = """\t\tfor (int r = 0; r < rolls; r++) {
+          \t\t\t// Sheep shearing drops wool; it is not included in the sheep death loot table.
+          \t\t\tif ("minecraft:sheep".equals(mobId)) {
+          \t\t\t\tout.add(new ItemStack(Items.WHITE_WOOL, 1 + random.nextInt(3)));
+          \t\t\t}
+          \t\t\tif (table != null) {"""
+          if "Sheep shearing drops wool" not in s:
+              if s.count(marker) != 1:
+                  raise SystemExit("Could not find the loot-roll loop for sheep wool.")
+              s = s.replace(marker, replacement, 1)
+          path.write_text(s)
+          print("Sheep spawners now generate 1-3 white wool per loot roll; Fortune also applies.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
