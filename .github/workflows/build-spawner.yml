@@ -540,13 +540,11 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           path = Path("src/main/java/dev/spawnerevo/SpawnerLogic.java")
           s = path.read_text()
-          old = """\tpublic static int intervalTicks(SpawnerData d) {
-          \tdouble t = baseInterval(d.mobId) / (levelSpeed(d.level) * cfg().speedMultiplier) * efficiencyMultiplier(d.efficiency);
-          \treturn (int) Math.max(cfg().minIntervalTicks, Math.round(t));
-          \t}"""
-          new = """\tprivate static double raritySpeedMultiplier(String mobId) {
+          pattern = r"\tpublic static int intervalTicks\(SpawnerData d\) \{.*?\n\t\}"
+          replacement = """\tprivate static double raritySpeedMultiplier(String mobId) {
           \t\treturn switch (mobId) {
           \t\t\tcase "minecraft:breeze", "minecraft:blaze", "minecraft:enderman", "minecraft:shulker", "minecraft:iron_golem", "minecraft:elder_guardian" -> 7.0;
           \t\t\tcase "minecraft:evoker", "minecraft:wither_skeleton" -> 150.0;
@@ -559,10 +557,11 @@ jobs:
           \t\tt *= raritySpeedMultiplier(d.mobId);
           \t\treturn (int) Math.max(cfg().minIntervalTicks, Math.round(t));
           \t}"""
-          if s.count(old) != 1:
-              raise SystemExit("Could not find intervalTicks method exactly once.")
-          path.write_text(s.replace(old, new, 1))
-          print("Common/Rare = normal speed, Legendary = 7x time, Mythic = 150x time.")
+          s, count = re.subn(pattern, lambda _: replacement, s, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not locate intervalTicks method for rarity timing.")
+          path.write_text(s)
+          print("Common/Rare = normal time, Legendary = 7x, Mythic = 150x.")
           PY
 
       - name: Upload source project for feature work
