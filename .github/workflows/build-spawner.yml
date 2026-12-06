@@ -855,6 +855,35 @@ jobs:
           print("Claimed spawner XP now uses vanilla XP orbs: Mending repairs eligible gear first, and leftover XP goes to the player.")
           PY
 
+      - name: Set every spawner storage limit to 100,000 items
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("src/main/java/dev/spawnerevo")
+          logic = root / "SpawnerLogic.java"
+          s = logic.read_text()
+          old = """\tpublic static long capacity(SpawnerData d) {
+          \t\treturn ((long) cfg().baseCapacity + (long) cfg().capacityPerLevel * (d.level - 1)) * Math.max(1, d.stackCount);
+          \t}"""
+          new = """\tpublic static long capacity(SpawnerData d) {
+          \t\treturn 100_000L;
+          \t}"""
+          if s.count(old) != 1:
+              raise SystemExit("Could not find the exact spawner capacity method.")
+          logic.write_text(s.replace(old, new, 1))
+
+          menu = root / "SpawnerMenu.java"
+          s = menu.read_text()
+          old = 'lore.add(kv("New capacity", fmt((long) cfg.baseCapacity + (long) cfg.capacityPerLevel * (target - 1))));'
+          new = 'lore.add(kv("Storage limit", fmt(100_000L)));'
+          if s.count(old) != 1:
+              raise SystemExit("Could not find the upgrade menu capacity preview.")
+          menu.write_text(s.replace(old, new, 1))
+          print("Every spawner now has a fixed total storage cap of 100,000 items, regardless of level or stack count.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
