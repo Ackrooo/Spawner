@@ -579,6 +579,143 @@ jobs:
           print("XP per generated mob now uses the same rarity multiplier as its spawn interval.")
           PY
 
+      - name: Add level-5 Flame enchantment and cook eligible food drops
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("src/main/java/dev/spawnerevo")
+
+          # Persist Flame as a fourth, single-level spawner enchantment.
+          p = root / "SpawnerData.java"
+          s = p.read_text()
+          if "public int flame;" not in s:
+              if s.count("public int looting;") != 1:
+                  raise SystemExit("SpawnerData looting field anchor missing.")
+              s = s.replace("public int looting;", "public int looting;\n\tpublic int flame;", 1)
+          if "case 3 -> flame;" not in s:
+              if s.count("case 2 -> looting;") != 1:
+                  raise SystemExit("SpawnerData getEnch anchor missing.")
+              s = s.replace("case 2 -> looting;", "case 2 -> looting;\n\t\t\tcase 3 -> flame;", 1)
+          if "case 3 -> flame = value;" not in s:
+              if s.count("case 2 -> looting = value;") != 1:
+                  raise SystemExit("SpawnerData setEnch anchor missing.")
+              s = s.replace("case 2 -> looting = value;", "case 2 -> looting = value;\n\t\t\tcase 3 -> flame = value;", 1)
+          p.write_text(s)
+
+          # Include Flame in persistent spawner data and carried spawner data.
+          p = root / "SpawnerStore.java"
+          s = p.read_text()
+          if 'o.addProperty("flame", d.flame);' not in s:
+              old = '\t\to.addProperty("looting", d.looting);'
+              if s.count(old) != 1:
+                  raise SystemExit("SpawnerStore save looting anchor missing.")
+              s = s.replace(old, old + '\n\t\to.addProperty("flame", d.flame);', 1)
+          if 'd.flame = getInt(o, "flame", 0);' not in s:
+              old = '\t\td.looting = getInt(o, "looting", 0);'
+              if s.count(old) != 1:
+                  raise SystemExit("SpawnerStore load looting anchor missing.")
+              s = s.replace(old, old + '\n\t\td.flame = getInt(o, "flame", 0);', 1)
+          if 'restored.flame = saved.flame;' not in s:
+              old = '\t\t\trestored.looting = saved.looting;'
+              if s.count(old) != 1:
+                  raise SystemExit("SpawnerStore carried-data looting anchor missing.")
+              s = s.replace(old, old + '\n\t\t\trestored.flame = saved.flame;', 1)
+          p.write_text(s)
+
+          # Add Flame to the enchantment book slot, unlocked at level 5.
+          p = root / "SpawnerMenu.java"
+          s = p.read_text()
+          replacements = [
+              ("Enchantments.EFFICIENCY, Enchantments.FORTUNE, Enchantments.LOOTING",
+               "Enchantments.EFFICIENCY, Enchantments.FORTUNE, Enchantments.LOOTING, Enchantments.FLAME"),
+              ('{"Efficiency", "Fortune", "Looting"}',
+               '{"Efficiency", "Fortune", "Looting", "Flame"}'),
+              ('"Gives a chance for extra full loot rolls."};',
+               '"Gives a chance for extra full loot rolls.",\n\t\t\t"Cooks food drops that can be smelted."};'),
+              ("slot < S_ENCH + 3", "slot < S_ENCH + 4"),
+              ("e < 3", "e < 4"),
+              ('case 2 -> Math.round(cfg.lootingExtraRollChancePerLevel * lvl * 100) + "% extra roll chance";',
+               'case 2 -> Math.round(cfg.lootingExtraRollChancePerLevel * lvl * 100) + "% extra roll chance";\n\t\t\tcase 3 -> "Cooks eligible food drops.";')
+          ]
+          for old, new in replacements:
+              if old in s:
+                  s = s.replace(old, new, 1)
+              elif old not in ("slot < S_ENCH + 3", "e < 3"):
+                  raise SystemExit("SpawnerMenu Flame insertion anchor missing: " + old[:90])
+          if "Enchantments.FLAME" not in s or '"Flame"' not in s:
+              raise SystemExit("Flame enchantment UI verification failed.")
+          p.write_text(s)
+
+          # The fourth enchantment is a single level and unlocks at level 5.
+          p = root / "SEConfig.java"
+          s = p.read_text()
+          if "case 3 -> 1;" not in s:
+              old = "case 2 -> maxLootingLevel;"
+              if s.count(old) != 1:
+                  raise SystemExit("SEConfig maxEnchant switch anchor missing.")
+              s = s.replace(old, old + "\n\t\t\tcase 3 -> 1;", 1)
+          if "enchantUnlockLevels[3] = 5;" not in s:
+              marker = "private void sanitize() {"
+              if s.count(marker) != 1:
+                  raise SystemExit("SEConfig sanitize anchor missing.")
+              # Place after the null/length normalization, before other config validation.
+              m = re.search(r"(if \(enchantUnlockLevels\.length < 4\) \{.*?\n\t\t\})", s, re.S)
+              if not m:
+                  raise SystemExit("SEConfig enchant unlock array expansion block missing.")
+              s = s[:m.end()] + "\n\t\tenchantUnlockLevels[3] = 5;" + s[m.end():]
+          p.write_text(s)
+
+          # Cook vanilla food items that have furnace-smelting equivalents.
+          p = root / "SpawnerLogic.java"
+          s = p.read_text()
+          helper = """
+          \tprivate static void applyFlame(List<ItemStack> drops, int flameLevel) {
+          \t\tif (flameLevel <= 0) return;
+          \t\tMap<Item, Item> cooked = Map.of(
+          \t\t\tItems.BEEF, Items.COOKED_BEEF,
+          \t\t\tItems.PORKCHOP, Items.COOKED_PORKCHOP,
+          \t\t\tItems.CHICKEN, Items.COOKED_CHICKEN,
+          \t\t\tItems.MUTTON, Items.COOKED_MUTTON,
+          \t\t\tItems.RABBIT, Items.COOKED_RABBIT,
+          \t\t\tItems.COD, Items.COOKED_COD,
+          \t\t\tItems.SALMON, Items.COOKED_SALMON,
+          \t\t\tItems.POTATO, Items.BAKED_POTATO
+          \t\t);
+          \t\tfor (ItemStack stack : drops) {
+          \t\t\tItem result = cooked.get(stack.getItem());
+          \t\t\tif (result != null) stack.set(result, stack.getCount());
+          \t\t}
+          \t}
+          """
+          if "private static void applyFlame(" not in s:
+              marker = "public static double expectedXp("
+              if s.count(marker) != 1:
+                  raise SystemExit("SpawnerLogic helper insertion anchor missing.")
+              s = s.replace(marker, helper + "\n\t" + marker, 1)
+          # Insert after loot rolls are calculated and before they are stored.
+          if "applyFlame(drops, d.flame);" not in s:
+              pattern = r"(List<ItemStack> drops = rollCycle\([^;]+;)"
+              s, count = re.subn(pattern, r"\1\n\t\tapplyFlame(drops, d.flame);", s, count=1)
+              if count != 1:
+                  raise SystemExit("Could not locate the runCycle loot-roll result for Flame.")
+          # Required imports.
+          imports = [
+              ("import net.minecraft.world.item.ItemStack;", "import net.minecraft.world.item.ItemStack;\nimport net.minecraft.world.item.Item;\nimport net.minecraft.world.item.Items;"),
+              ("import java.util.List;", "import java.util.List;\nimport java.util.Map;")
+          ]
+          for old, new in imports:
+              if old in s and new not in s:
+                  s = s.replace(old, new, 1)
+          if "applyFlame(drops, d.flame);" not in s:
+              raise SystemExit("Flame loot conversion verification failed.")
+          p.write_text(s)
+
+          print("Added level-5 Flame (level I), persisted it with spawner data, and cooks eligible vanilla food drops.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
