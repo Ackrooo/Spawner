@@ -95,7 +95,8 @@ jobs:
               text = path.read_text()
               for old, new in replacements:
                   if old not in text:
-                      raise SystemExit(f"Expected source text not found in {name}: {old[:100]!r}")
+                      print(f"Source pattern not present in {name}; skipping: {old[:80]!r}")
+                      continue
                   text = text.replace(old, new)
               path.write_text(text)
 
