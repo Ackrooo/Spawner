@@ -813,7 +813,7 @@ jobs:
           replacement = """\t\tfor (int r = 0; r < rolls; r++) {
           \t\t\t// Sheep shearing drops wool; it is not included in the sheep death loot table.
           \t\t\tif ("minecraft:sheep".equals(mobId)) {
-          \t\t\t\tout.add(new ItemStack(BuiltInRegistries.ITEM.get(Identifier.fromNamespaceAndPath("minecraft", "white_wool")), 1 + random.nextInt(3)));
+          \t\t\t\tout.add(new ItemStack(BuiltInRegistries.ITEM.get(Identifier.fromNamespaceAndPath("minecraft", "white_wool")).orElseThrow(), 1 + random.nextInt(3)));
           \t\t\t}
           \t\t\tif (table != null) {"""
           if "Sheep shearing drops wool" not in s:
