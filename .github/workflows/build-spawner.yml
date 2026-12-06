@@ -186,7 +186,8 @@ jobs:
         working-directory: ${{ steps.project.outputs.project_dir }}
         run: |
           PATCH="${GITHUB_WORKSPACE}/.github/patches/spawner-stack-carry.patch.gz.b64"
-          base64 -d "$PATCH" | gzip -d > /tmp/spawner-stack-carry.patch
+          base64 -d "$PATCH" | gzip -dc > /tmp/spawner-stack-carry.patch 2>/dev/null || true
+          test -s /tmp/spawner-stack-carry.patch
           git apply --check /tmp/spawner-stack-carry.patch
           git apply /tmp/spawner-stack-carry.patch
 
