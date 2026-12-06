@@ -684,9 +684,10 @@ jobs:
           \t\t\tItems.SALMON, Items.COOKED_SALMON,
           \t\t\tItems.POTATO, Items.BAKED_POTATO
           \t\t);
-          \t\tfor (ItemStack stack : drops) {
+          \t\tfor (int i = 0; i < drops.size(); i++) {
+          \t\t\tItemStack stack = drops.get(i);
           \t\t\tItem result = cooked.get(stack.getItem());
-          \t\t\tif (result != null) stack.set(result, stack.getCount());
+          \t\t\tif (result != null) drops.set(i, new ItemStack(result, stack.getCount()));
           \t\t}
           \t}
           """
