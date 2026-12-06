@@ -221,6 +221,21 @@ jobs:
           print("Corrected custom data component, carried mob ID, and spawn-egg refresh.")
           PY
 
+      - name: Require sneaking to stack spawners
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("src/main/java/dev/spawnerevo/SpawnerEvolution.java")
+          source = path.read_text()
+          old = 'if (world.getBlockState(pos).is(Blocks.SPAWNER) && hit.getDirection() == net.minecraft.core.Direction.UP && held.is(Items.SPAWNER) && world instanceof ServerLevel level) {'
+          new = 'if (world.getBlockState(pos).is(Blocks.SPAWNER) && player.isShiftKeyDown() && hit.getDirection() == net.minecraft.core.Direction.UP && held.is(Items.SPAWNER) && world instanceof ServerLevel level) {'
+          if old not in source:
+              raise SystemExit("Expected spawner stacking condition was not found; refusing to build unchanged code.")
+          path.write_text(source.replace(old, new, 1))
+          print("Spawner stacking now requires Shift + right-click on the top face.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
