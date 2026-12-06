@@ -714,6 +714,17 @@ jobs:
               raise SystemExit("Flame loot conversion verification failed.")
           p.write_text(s)
 
+          # Preserve the Flame enchantment when compatible spawners are stacked.
+          p = root / "SpawnerEvolution.java"
+          s = p.read_text()
+          old = "\t\t\t\t\t\texisting.looting = Math.max(existing.looting, incoming.looting);"
+          new = old + "\n\t\t\t\t\t\texisting.flame = Math.max(existing.flame, incoming.flame);"
+          if "existing.flame = Math.max(existing.flame, incoming.flame);" not in s:
+              if s.count(old) != 1:
+                  raise SystemExit("Spawner stacking Flame-merge anchor missing.")
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+
           print("Added level-5 Flame (level I), persisted it with spawner data, and cooks eligible vanilla food drops.")
           PY
 
