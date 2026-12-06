@@ -564,6 +564,21 @@ jobs:
           print("Common/Rare = normal time, Legendary = 7x, Mythic = 150x.")
           PY
 
+      - name: Multiply XP by mob rarity
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("src/main/java/dev/spawnerevo/SpawnerLogic.java")
+          s = path.read_text()
+          old = "\t\tdouble scaled = base * cfg.xpMultiplier;\n"
+          new = "\t\tdouble scaled = base * cfg.xpMultiplier * raritySpeedMultiplier(d.mobId);\n"
+          if s.count(old) != 1:
+              raise SystemExit("Could not find the XP scaling line exactly once; refusing to build.")
+          path.write_text(s.replace(old, new, 1))
+          print("XP per generated mob now uses the same rarity multiplier as its spawn interval.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
