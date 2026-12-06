@@ -855,6 +855,68 @@ jobs:
           print("Claimed spawner XP now uses vanilla XP orbs: Mending repairs eligible gear first, and leftover XP goes to the player.")
           PY
 
+      - name: Cap every spawner stack at 10
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("src/main/java/dev/spawnerevo")
+          evolution = root / "SpawnerEvolution.java"
+          s = evolution.read_text()
+
+          old = """\t\t\t\tif (incomingJson.isEmpty()) {
+          \t\t\t\t\texisting.stackCount++;
+          \t\t\t\t\tSpawnerStore.markDirty();"""
+          new = """\t\t\t\tif (incomingJson.isEmpty()) {
+          \t\t\t\t\tif (existing.stackCount >= 10) return InteractionResult.FAIL;
+          \t\t\t\t\texisting.stackCount++;
+          \t\t\t\t\tSpawnerStore.markDirty();"""
+          if s.count(old) != 1:
+              raise SystemExit("Could not find the plain-spawner stack increment.")
+          s = s.replace(old, new, 1)
+
+          old = """\t\t\t\t\tif (incoming != null) {
+          \t\t\t\t\t\texisting.level = Math.max(existing.level, incoming.level);"""
+          new = """\t\t\t\t\tif (incoming != null) {
+          \t\t\t\t\t\tint incomingCount = Math.max(1, incoming.stackCount);
+          \t\t\t\t\t\tif (existing.stackCount + incomingCount > 10) return InteractionResult.FAIL;
+          \t\t\t\t\t\texisting.level = Math.max(existing.level, incoming.level);"""
+          if s.count(old) != 1:
+              raise SystemExit("Could not find the carried-spawner merge block.")
+          s = s.replace(old, new, 1)
+          s = s.replace("existing.stackCount += Math.max(1, incoming.stackCount);",
+                        "existing.stackCount += incomingCount;", 1)
+          evolution.write_text(s)
+
+          logic = root / "SpawnerLogic.java"
+          s = logic.read_text()
+          old = """\t\t\twhile (d.xpTowardStack >= 5000) {
+          \t\t\t\td.xpTowardStack -= 5000;
+          \t\t\t\td.stackCount++;
+          \t\t\t\tSpawnerStore.markDirty();
+          \t\t\t}"""
+          new = """\t\t\twhile (d.xpTowardStack >= 5000 && d.stackCount < 10) {
+          \t\t\t\td.xpTowardStack -= 5000;
+          \t\t\t\td.stackCount++;
+          \t\t\t\tSpawnerStore.markDirty();
+          \t\t\t}"""
+          if s.count(old) != 1:
+              raise SystemExit("Could not find automatic XP-based stack growth loop.")
+          logic.write_text(s.replace(old, new, 1))
+
+          store = root / "SpawnerStore.java"
+          s = store.read_text()
+          old = "d.stackCount = Math.max(1, getInt(o, \"stackCount\", 1));"
+          new = "d.stackCount = Math.min(10, Math.max(1, getInt(o, \"stackCount\", 1)));"
+          if s.count(old) != 1:
+              raise SystemExit("Could not find persisted stack-count loading line.")
+          s = s.replace(old, new, 1)
+          store.write_text(s)
+
+          print("Spawner stack cap enforced: manual stacking, carried-stack merging, automatic XP growth, and saved data are all limited to 10.")
+          PY
+
       - name: Set every spawner storage limit to 100,000 items
         working-directory: ${{ steps.project.outputs.project_dir }}
         run: |
