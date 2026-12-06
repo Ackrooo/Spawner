@@ -501,97 +501,13 @@ jobs:
               "\t\t\t\t\ttype == null ? t(\"Use a spawn egg to set a mob.\", ChatFormatting.RED)\n\t\t\t\t\t\t\t\t: t(\"Generates loot instead of mobs.\", ChatFormatting.DARK_GRAY))));",
               """\t\t\t\t\t\ttype == null ? t("Use a spawn egg to set a mob.", ChatFormatting.RED)
           \t\t\t\t\t\t\t\t: t("Generates loot instead of mobs.", ChatFormatting.DARK_GRAY),
-          \t\t\t\t\t\tt("Click to change mob type (100 emeralds).", ChatFormatting.YELLOW))));""",
+          \t\t\t\t\t\tt("Choose a mob based on its loot value.", ChatFormatting.GRAY))));""",
               "mob selector info lore")
 
           insert_before = "\tprivate void refreshUpgrade(SEConfig cfg) {\n"
           if s.count(insert_before) != 1:
               raise SystemExit("Mob selector method insertion point missing.")
-          methods = '''\tprivate List<EntityType<?>> selectableMobs() {
-          \t\treturn BuiltInRegistries.ENTITY_TYPE.stream()
-          \t\t\t\t.filter(type -> List.of("minecraft:blaze", "minecraft:breeze", "minecraft:camel_husk", "minecraft:cave_spider", "minecraft:creeper", "minecraft:elder_guardian", "minecraft:enderman", "minecraft:evoker", "minecraft:ghast", "minecraft:guardian", "minecraft:hoglin", "minecraft:magma_cube", "minecraft:phantom", "minecraft:ravager", "minecraft:shulker", "minecraft:slime", "minecraft:spider", "minecraft:witch", "minecraft:warden", "minecraft:zoglin", "minecraft:zombie_horse", "minecraft:zombie_nautilus", "minecraft:cat", "minecraft:chicken", "minecraft:cow", "minecraft:donkey", "minecraft:horse", "minecraft:llama", "minecraft:mooshroom", "minecraft:mule", "minecraft:panda", "minecraft:parrot", "minecraft:pig", "minecraft:polar_bear", "minecraft:rabbit", "minecraft:sheep", "minecraft:skeleton_horse", "minecraft:strider", "minecraft:trader_llama", "minecraft:cod", "minecraft:dolphin", "minecraft:glow_squid", "minecraft:nautilus", "minecraft:pufferfish", "minecraft:salmon", "minecraft:squid", "minecraft:tropical_fish", "minecraft:copper_golem", "minecraft:iron_golem", "minecraft:snow_golem").contains(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString()))
-          \t\t\t\t.sorted(Comparator.comparing(type -> type.getDescription().getString()))
-          \t\t\t\t.toList();
-          \t}
-
-          \tprivate void refreshMobSelector() {
-          \t\tfor (int i = 0; i < GUI_SLOTS; i++) container.setItem(i, ItemStack.EMPTY);
-          \t\tList<EntityType<?>> mobs = selectableMobs();
-          \t\tint pages = Math.max(1, (mobs.size() + MOB_PAGE_SIZE - 1) / MOB_PAGE_SIZE);
-          \t\tmobPage = Math.max(0, Math.min(mobPage, pages - 1));
-          \t\tcontainer.setItem(MOB_BACK, icon(Items.ARROW, t("Back", ChatFormatting.YELLOW),
-          \t\t\t\tlines(t("Return to the spawner menu.", ChatFormatting.GRAY))));
-          \t\tcontainer.setItem(4, icon(Items.EMERALD, t("Change Mob Type", ChatFormatting.GOLD),
-          \t\t\t\tlines(t("Cost: 100 emeralds per change.", ChatFormatting.YELLOW),
-          \t\t\t\t\t\tt("Choose any non-boss, non-ambient mob.", ChatFormatting.GRAY),
-          \t\t\t\t\t\tt("Your level, XP, stack and enchantments stay.", ChatFormatting.GREEN),
-          \t\t\t\t\t\tkv("Page", (mobPage + 1) + " / " + pages))));
-          \t\tint start = mobPage * MOB_PAGE_SIZE;
-          \t\tint end = Math.min(mobs.size(), start + MOB_PAGE_SIZE);
-          \t\tfor (int i = start; i < end; i++) {
-          \t\t\tEntityType<?> type = mobs.get(i);
-          \t\t\tString id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
-          \t\t\tcontainer.setItem(1 + i - start, icon(spawnEggFor(id),
-          \t\t\t\t\tt(type.getDescription().getString(), ChatFormatting.WHITE),
-          \t\t\t\t\tlines(kv("Cost", "100 emeralds"))));
-          \t\t}
-          \t\tif (mobPage > 0) container.setItem(MOB_PREVIOUS, icon(Items.ARROW,
-          \t\t\t\tt("Previous Page", ChatFormatting.YELLOW), lines(t("Browse earlier mobs.", ChatFormatting.GRAY))));
-          \t\tif (mobPage + 1 < pages) container.setItem(MOB_NEXT, icon(Items.ARROW,
-          \t\t\t\tt("Next Page", ChatFormatting.YELLOW), lines(t("Browse more mobs.", ChatFormatting.GRAY))));
-          \t}
-
-          \tprivate void handleMobSelectorClick(ServerPlayer sp, int slot) {
-          \t\tif (slot == MOB_BACK) {
-          \t\t\tselectingMob = false;
-          \t\t\trefresh();
-          \t\t\treturn;
-          \t\t}
-          \t\tList<EntityType<?>> mobs = selectableMobs();
-          \t\tint pages = Math.max(1, (mobs.size() + MOB_PAGE_SIZE - 1) / MOB_PAGE_SIZE);
-          \t\tif (slot == MOB_PREVIOUS && mobPage > 0) {
-          \t\t\tmobPage--;
-          \t\t\trefresh();
-          \t\t\treturn;
-          \t\t}
-          \t\tif (slot == MOB_NEXT && mobPage + 1 < pages) {
-          \t\t\tmobPage++;
-          \t\t\trefresh();
-          \t\t\treturn;
-          \t\t}
-          \t\tif (slot < 1 || slot > MOB_PAGE_SIZE) return;
-          \t\tint index = mobPage * MOB_PAGE_SIZE + slot - 1;
-          \t\tif (index >= mobs.size()) return;
-          \t\tif (countItem(Items.EMERALD) < 100) {
-          \t\t\tfail(sp, "You need 100 emeralds to change this spawner's mob.");
-          \t\t\treturn;
-          \t\t}
-          \t\tEntityType<?> selected = mobs.get(index);
-          \t\tString selectedId = BuiltInRegistries.ENTITY_TYPE.getKey(selected).toString();
-          \t\tint left = 100;
-          \t\tfor (int i = 0; i < Math.min(36, playerInv.getContainerSize()) && left > 0; i++) {
-          \t\t\tItemStack stack = playerInv.getItem(i);
-          \t\t\tif (!stack.is(Items.EMERALD)) continue;
-          \t\t\tint take = Math.min(left, stack.getCount());
-          \t\t\tstack.shrink(take);
-          \t\t\tleft -= take;
-          \t\t}
-          \t\tplayerInv.setChanged();
-          \t\td.mobId = selectedId;
-          \t\tif (level.getBlockEntity(pos) instanceof SpawnerBlockEntity spawner) {
-          \t\t\tspawner.getSpawner().setEntityId(selected, level, level.getRandom(), pos);
-          \t\t\tspawner.setChanged();
-          \t\t\tlevel.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
-          \t\t}
-          \t\td.nextTypeCheck = Long.MAX_VALUE;
-          \t\tSpawnerStore.markDirty();
-          \t\tselectingMob = false;
-          \t\tlevel.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1.0F, 1.0F);
-          \t\tmsg(sp, "Spawner changed to " + selected.getDescription().getString() + "!", ChatFormatting.GREEN);
-          \t\trefresh();
-          \t}
-
-          '''
+          methods = r'''\\tprivate Map<String, String> mobRarities() {\n\\t\\tMap<String, String> tiers = new HashMap<>();\n\\t\\tfor (String id : List.of("minecraft:pig", "minecraft:cow", "minecraft:sheep", "minecraft:chicken", "minecraft:rabbit", "minecraft:cod", "minecraft:salmon", "minecraft:tropical_fish", "minecraft:squid", "minecraft:glow_squid", "minecraft:goat", "minecraft:mooshroom", "minecraft:horse", "minecraft:donkey", "minecraft:mule", "minecraft:llama", "minecraft:trader_llama", "minecraft:skeleton_horse", "minecraft:zombie_horse", "minecraft:cat", "minecraft:parrot", "minecraft:panda", "minecraft:dolphin", "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager", "minecraft:zombified_piglin", "minecraft:skeleton", "minecraft:stray", "minecraft:bogged", "minecraft:spider", "minecraft:cave_spider", "minecraft:creeper", "minecraft:slime", "minecraft:strider", "minecraft:camel_husk")) tiers.put(id, "Common");\n\\t\\tfor (String id : List.of("minecraft:enderman", "minecraft:blaze", "minecraft:ghast", "minecraft:magma_cube", "minecraft:witch", "minecraft:phantom", "minecraft:guardian", "minecraft:hoglin", "minecraft:zoglin", "minecraft:ravager", "minecraft:shulker", "minecraft:breeze", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:polar_bear")) tiers.put(id, "Rare");\n\\t\\tfor (String id : List.of("minecraft:elder_guardian", "minecraft:warden")) tiers.put(id, "Legendary");\n\\t\\tfor (String id : List.of("minecraft:evoker", "minecraft:wither_skeleton")) tiers.put(id, "Mythic");\n\\t\\treturn tiers;\n\\t}\n\n\\tprivate int mobCost(String id) {\n\\t\\treturn switch (mobRarities().getOrDefault(id, "Common")) {\n\\t\\t\\tcase "Rare" -> 100;\n\\t\\t\\tcase "Legendary" -> 200;\n\\t\\t\\tcase "Mythic" -> 300;\n\\t\\t\\tdefault -> 50;\n\\t\\t};\n\\t}\n\n\\tprivate List<EntityType<?>> selectableMobs() {\n\\t\\tMap<String, String> tiers = mobRarities();\n\\t\\treturn tiers.keySet().stream()\n\\t\\t\\t\\t.map(id -> BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(id)))\n\\t\\t\\t\\t.filter(type -> type != null && type != EntityType.PIG)\n\\t\\t\\t\\t.sorted(Comparator.comparing(type -> type.getDescription().getString()))\n\\t\\t\\t\\t.toList();\n\\t}\n\n\\tprivate void refreshMobSelector() {\n\\t\\tfor (int i = 0; i < GUI_SLOTS; i++) container.setItem(i, ItemStack.EMPTY);\n\\t\\tList<EntityType<?>> mobs = selectableMobs();\n\\t\\tint pages = Math.max(1, (mobs.size() + MOB_PAGE_SIZE - 1) / MOB_PAGE_SIZE);\n\\t\\tmobPage = Math.max(0, Math.min(mobPage, pages - 1));\n\\t\\tcontainer.setItem(MOB_BACK, icon(Items.ARROW, t("Back", ChatFormatting.YELLOW),\n\\t\\t\\t\\tlines(t("Return to the spawner menu.", ChatFormatting.GRAY))));\n\\t\\tcontainer.setItem(4, icon(Items.EMERALD, t("Choose Mob", ChatFormatting.GOLD),\n\\t\\t\\t\\tlines(t("Common: 50 emeralds", ChatFormatting.WHITE),\n\\t\\t\\t\\t\\tt("Rare: 100 emeralds", ChatFormatting.BLUE),\n\\t\\t\\t\\t\\tt("Legendary: 200 emeralds", ChatFormatting.LIGHT_PURPLE),\n\\t\\t\\t\\t\\tt("Mythic: 300 emeralds", ChatFormatting.DARK_PURPLE),\n\\t\\t\\t\\t\\tkv("Page", (mobPage + 1) + " / " + pages))));\n\\t\\tint start = mobPage * MOB_PAGE_SIZE;\n\\t\\tint end = Math.min(mobs.size(), start + MOB_PAGE_SIZE);\n\\t\\tfor (int i = start; i < end; i++) {\n\\t\\t\\tEntityType<?> type = mobs.get(i);\n\\t\\t\\tString id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();\n\\t\\t\\tString rarity = mobRarities().get(id);\n\\t\\t\\tint cost = mobCost(id);\n\\t\\t\\tChatFormatting color = switch (rarity) {\n\\t\\t\\t\\tcase "Rare" -> ChatFormatting.BLUE;\n\\t\\t\\t\\tcase "Legendary" -> ChatFormatting.LIGHT_PURPLE;\n\\t\\t\\t\\tcase "Mythic" -> ChatFormatting.DARK_PURPLE;\n\\t\\t\\t\\tdefault -> ChatFormatting.WHITE;\n\\t\\t\\t};\n\\t\\t\\tcontainer.setItem(1 + i - start, icon(spawnEggFor(id),\n\\t\\t\\t\\t\\tt(type.getDescription().getString(), color),\n\\t\\t\\t\\t\\tlines(kv("Rarity", rarity), kv("Cost", cost + " emeralds"))));\n\\t\\t}\n\\t\\tif (mobPage > 0) container.setItem(MOB_PREVIOUS, icon(Items.ARROW,\n\\t\\t\\t\\tt("Previous Page", ChatFormatting.YELLOW), lines(t("Browse earlier mobs.", ChatFormatting.GRAY))));\n\\t\\tif (mobPage + 1 < pages) container.setItem(MOB_NEXT, icon(Items.ARROW,\n\\t\\t\\t\\tt("Next Page", ChatFormatting.YELLOW), lines(t("Browse more mobs.", ChatFormatting.GRAY))));\n\\t}\n\n\\tprivate void handleMobSelectorClick(ServerPlayer sp, int slot) {\n\\t\\tif (slot == MOB_BACK) {\n\\t\\t\\tselectingMob = false;\n\\t\\t\\trefresh();\n\\t\\t\\treturn;\n\\t\\t}\n\\t\\tList<EntityType<?>> mobs = selectableMobs();\n\\t\\tint pages = Math.max(1, (mobs.size() + MOB_PAGE_SIZE - 1) / MOB_PAGE_SIZE);\n\\t\\tif (slot == MOB_PREVIOUS && mobPage > 0) {\n\\t\\t\\tmobPage--;\n\\t\\t\\trefresh();\n\\t\\t\\treturn;\n\\t\\t}\n\\t\\tif (slot == MOB_NEXT && mobPage + 1 < pages) {\n\\t\\t\\tmobPage++;\n\\t\\t\\trefresh();\n\\t\\t\\treturn;\n\\t\\t}\n\\t\\tif (slot < 1 || slot > MOB_PAGE_SIZE) return;\n\\t\\tint index = mobPage * MOB_PAGE_SIZE + slot - 1;\n\\t\\tif (index >= mobs.size()) return;\n\\t\\tEntityType<?> selected = mobs.get(index);\n\\t\\tString selectedId = BuiltInRegistries.ENTITY_TYPE.getKey(selected).toString();\n\\t\\tint cost = mobCost(selectedId);\n\\t\\tif (countItem(Items.EMERALD) < cost) {\n\\t\\t\\tfail(sp, "You need " + cost + " emeralds to select this " + mobRarities().get(selectedId) + " mob.");\n\\t\\t\\treturn;\n\\t\\t}\n\\t\\tint left = cost;\n\\t\\tfor (int i = 0; i < Math.min(36, playerInv.getContainerSize()) && left > 0; i++) {\n\\t\\t\\tItemStack stack = playerInv.getItem(i);\n\\t\\t\\tif (!stack.is(Items.EMERALD)) continue;\n\\t\\t\\tint take = Math.min(left, stack.getCount());\n\\t\\t\\tstack.shrink(take);\n\\t\\t\\tleft -= take;\n\\t\\t}\n\\t\\tplayerInv.setChanged();\n\\t\\td.mobId = selectedId;\n\\t\\tif (level.getBlockEntity(pos) instanceof SpawnerBlockEntity spawner) {\n\\t\\t\\tspawner.getSpawner().setEntityId(selected, level, level.getRandom(), pos);\n\\t\\t\\tspawner.setChanged();\n\\t\\t\\tlevel.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);\n\\t\\t}\n\\t\\td.nextTypeCheck = Long.MAX_VALUE;\n\\t\\tSpawnerStore.markDirty();\n\\t\\tselectingMob = false;\n\\t\\tlevel.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1.0F, 1.0F);\n\\t\\tmsg(sp, "Spawner changed to " + selected.getDescription().getString() + " (" + mobRarities().get(selectedId) + ")!", ChatFormatting.GREEN);\n\\t\\trefresh();\n\\t}\n\n          '''
           s = s.replace(insert_before, methods + insert_before, 1)
           path.write_text(s)
           print("Mob selector now uses an explicit allowlist of mobs with useful loot-table drops; excludes no-drop mobs and bosses. Passive mobs remain only when their drops provide food or useful materials. Spawner progression is preserved.")
