@@ -348,6 +348,101 @@ jobs:
           print("Placed spawners now restore their saved mob type into the actual spawner block entity.")
           PY
 
+      - name: Add max-level XP stacking and correct stacked-spawner drops
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("src/main/java/dev/spawnerevo")
+
+          data = root / "SpawnerData.java"
+          s = data.read_text()
+          old = "\tpublic long totalXp;\n"
+          new = old + "\t/** XP earned while maxed, carried toward the next bonus stacked spawner. */\n\tpublic long xpTowardStack;\n"
+          if s.count(old) != 1:
+              raise SystemExit("Could not find totalXp field exactly once.")
+          data.write_text(s.replace(old, new, 1))
+
+          logic = root / "SpawnerLogic.java"
+          s = logic.read_text()
+          old = "\t\td.totalXp += amount;\n"
+          new = old + """\t\tif (d.level >= cfg.maxLevel) {
+          \t\t\td.xpTowardStack += amount;
+          \t\t\twhile (d.xpTowardStack >= 5000) {
+          \t\t\t\td.xpTowardStack -= 5000;
+          \t\t\t\td.stackCount++;
+          \t\t\t\tSpawnerStore.markDirty();
+          \t\t\t}
+          \t\t}
+          """
+          if s.count(old) != 1:
+              raise SystemExit("Could not find XP accumulation point exactly once.")
+          s = s.replace(old, new, 1)
+
+          old_drop = """\t\tItemStack droppedSpawner = new ItemStack(Items.SPAWNER);
+          \t\tCompoundTag blockData = new CompoundTag();
+          \t\tblockData.putString("id", "minecraft:mob_spawner");
+          \t\tif (!d.mobId.isEmpty()) {
+          \t\t\tCompoundTag entity = new CompoundTag();
+          \t\t\tentity.putString("id", d.mobId);
+          \t\t\tCompoundTag spawnData = new CompoundTag();
+          \t\t\tspawnData.put("entity", entity);
+          \t\t\tblockData.put("SpawnData", spawnData);
+          \t\t}
+          \t\tblockData.putString("mobId", d.mobId);
+          \t\tblockData.putString("SpawnerEvolutionData", SpawnerStore.encodeCarry(level, d));
+          \t\tdroppedSpawner.set(DataComponents.CUSTOM_DATA, CustomData.of(blockData));
+          \t\tBlock.popResource(level, pos, droppedSpawner);
+          """
+          new_drop = """\t\tint spawnerDrops = Math.max(1, d.stackCount);
+          \t\t// Each dropped item represents one spawner, not the entire former block stack.
+          \t\td.stackCount = 1;
+          \t\tCompoundTag blockData = new CompoundTag();
+          \t\tblockData.putString("id", "minecraft:mob_spawner");
+          \t\tif (!d.mobId.isEmpty()) {
+          \t\t\tCompoundTag entity = new CompoundTag();
+          \t\t\tentity.putString("id", d.mobId);
+          \t\t\tCompoundTag spawnData = new CompoundTag();
+          \t\t\tspawnData.put("entity", entity);
+          \t\t\tblockData.put("SpawnData", spawnData);
+          \t\t}
+          \t\tblockData.putString("mobId", d.mobId);
+          \t\tblockData.putString("SpawnerEvolutionData", SpawnerStore.encodeCarry(level, d));
+          \t\tCustomData carryData = CustomData.of(blockData);
+          \t\tint maxItemStack = new ItemStack(Items.SPAWNER).getMaxStackSize();
+          \t\twhile (spawnerDrops > 0) {
+          \t\t\tint count = Math.min(spawnerDrops, maxItemStack);
+          \t\t\tItemStack droppedSpawner = new ItemStack(Items.SPAWNER, count);
+          \t\t\tdroppedSpawner.set(DataComponents.CUSTOM_DATA, carryData);
+          \t\t\tBlock.popResource(level, pos, droppedSpawner);
+          \t\t\tspawnerDrops -= count;
+          \t\t}
+          """
+          if s.count(old_drop) != 1:
+              raise SystemExit("Could not find spawner drop block exactly once.")
+          logic.write_text(s.replace(old_drop, new_drop, 1))
+
+          store = root / "SpawnerStore.java"
+          s = store.read_text()
+          old = "\t\t\trestored.totalXp = saved.totalXp;\n"
+          new = old + "\t\t\trestored.xpTowardStack = saved.xpTowardStack;\n"
+          if s.count(old) != 1:
+              raise SystemExit("Could not find carried XP restore point.")
+          s = s.replace(old, new, 1)
+          old = '\t\to.addProperty("totalXp", d.totalXp);\n'
+          new = old + '\t\to.addProperty("xpTowardStack", d.xpTowardStack);\n'
+          if s.count(old) != 1:
+              raise SystemExit("Could not find persisted XP field.")
+          s = s.replace(old, new, 1)
+          old = '\t\td.totalXp = o.has("totalXp") ? o.get("totalXp").getAsLong() : 0;\n'
+          new = old + '\t\td.xpTowardStack = o.has("xpTowardStack") ? o.get("xpTowardStack").getAsLong() : 0;\n'
+          if s.count(old) != 1:
+              raise SystemExit("Could not find loaded XP field.")
+          store.write_text(s.replace(old, new, 1))
+
+          print("Added a persistent 5,000-XP bonus stack counter at max level and drops one carried spawner item per stack member.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
