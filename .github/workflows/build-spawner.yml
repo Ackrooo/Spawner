@@ -303,6 +303,51 @@ jobs:
           print("Shift-right-click stacking is accepted on any face of the existing spawner.")
           PY
 
+      - name: Restore the mob type when a carried spawner is placed
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("src/main/java/dev/spawnerevo/SpawnerEvolution.java")
+          source = path.read_text()
+          old_record = "private record PendingRestore(ServerLevel level, BlockPos pos, String json) {}"
+          new_record = "private record PendingRestore(ServerLevel level, BlockPos pos, String json, String mobId) {}"
+          if source.count(old_record) != 1:
+              raise SystemExit("PendingRestore record not found exactly once.")
+          source = source.replace(old_record, new_record, 1)
+          source = source.replace(
+              "import net.minecraft.world.level.block.Blocks;",
+              "import net.minecraft.world.level.block.Blocks;\nimport net.minecraft.world.level.block.entity.SpawnerBlockEntity;"
+          )
+          old_tick = """\t\t\t\tif (pending.level().getBlockState(pending.pos()).is(Blocks.SPAWNER)) {
+          \t\t\t\t\tSpawnerStore.restoreCarry(pending.level(), pending.pos(), pending.json());
+          \t\t\t\t\tPENDING_RESTORES.remove(i);"""
+          new_tick = """\t\t\t\tif (pending.level().getBlockState(pending.pos()).is(Blocks.SPAWNER)) {
+          \t\t\t\t\tSpawnerStore.restoreCarry(pending.level(), pending.pos(), pending.json());
+          \t\t\t\t\tif (!pending.mobId().isEmpty()
+          \t\t\t\t\t\t\t&& pending.level().getBlockEntity(pending.pos()) instanceof SpawnerBlockEntity spawner) {
+          \t\t\t\t\t\tvar type = SpawnerLogic.entityType(pending.mobId());
+          \t\t\t\t\t\tif (type != null) {
+          \t\t\t\t\t\t\tspawner.getSpawner().setEntityId(type, pending.level(), pending.level().getRandom(), pending.pos());
+          \t\t\t\t\t\t\tspawner.setChanged();
+          \t\t\t\t\t\t\tpending.level().sendBlockUpdated(pending.pos(), pending.level().getBlockState(pending.pos()), pending.level().getBlockState(pending.pos()), 3);
+          \t\t\t\t\t\t}
+          \t\t\t\t\t}
+          \t\t\t\t\tPENDING_RESTORES.remove(i);"""
+          if source.count(old_tick) != 1:
+              raise SystemExit("Pending restore tick block not found exactly once.")
+          source = source.replace(old_tick, new_tick, 1)
+          old_add = "if (!carry.isEmpty()) PENDING_RESTORES.add(new PendingRestore(level, target.immutable(), carry));"
+          new_add = "if (!carry.isEmpty()) PENDING_RESTORES.add(new PendingRestore(level, target.immutable(), carry, SpawnerStore.carryMobId(held)));"
+          if source.count(old_add) != 1:
+              raise SystemExit("Spawner placement capture point not found exactly once.")
+          source = source.replace(old_add, new_add, 1)
+          if "pending.mobId()" not in source or "setEntityId(type" not in source:
+              raise SystemExit("Placed spawner mob restoration verification failed.")
+          path.write_text(source)
+          print("Placed spawners now restore their saved mob type into the actual spawner block entity.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
