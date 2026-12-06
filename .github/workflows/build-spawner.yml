@@ -236,6 +236,29 @@ jobs:
           print("Spawner stacking now requires Shift + right-click on the top face.")
           PY
 
+      - name: Fix carried spawner mob ID lookup
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("src/main/java/dev/spawnerevo/SpawnerStore.java")
+          source = path.read_text()
+          pattern = r'public static String carryMobId\\(ItemStack stack\\) \\{.*?\\n\\t\\}'
+          replacement = '''public static String carryMobId(ItemStack stack) {
+          \\tCustomData custom = stack.get(DataComponents.CUSTOM_DATA);
+          \\tif (custom == null) return "";
+          \\treturn custom.copyTag().getString("mobId").orElse("");
+          \\t}'''
+          fixed, count = re.subn(pattern, lambda _: replacement, source, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not locate carryMobId method; refusing to build.")
+          if 'getString("mobId")' not in fixed:
+              raise SystemExit("mobId lookup verification failed.")
+          path.write_text(fixed)
+          print("Spawner item mob ID now reads the exact mobId field written when the spawner is dropped.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
