@@ -509,12 +509,34 @@ jobs:
               raise SystemExit("Mob selector method insertion point missing.")
           methods = '''\tprivate List<EntityType<?>> selectableMobs() {
           \t\treturn BuiltInRegistries.ENTITY_TYPE.stream()
-          \t\t\t\t.filter(type -> type.getCategory() != MobCategory.MISC && type.getCategory() != MobCategory.AMBIENT)
           \t\t\t\t.filter(type -> {
           \t\t\t\t\tString id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
-          \t\t\t\t\treturn !id.equals("minecraft:ender_dragon")
-          \t\t\t\t\t\t\t&& !id.equals("minecraft:wither")
-          \t\t\t\t\t\t\t&& !id.equals("minecraft:warden");
+          \t\t\t\t\tMobCategory category = type.getCategory();
+          \t\t\t\t\tif (category == MobCategory.MISC || category == MobCategory.AMBIENT) return false;
+          \t\t\t\t\tif (id.equals("minecraft:ender_dragon") || id.equals("minecraft:wither")
+          \t\t\t\t\t\t\t|| id.equals("minecraft:warden") || id.equals("minecraft:giant")
+          \t\t\t\t\t\t\t|| id.equals("minecraft:endermite") || id.equals("minecraft:silverfish")
+          \t\t\t\t\t\t\t|| id.equals("minecraft:snow_golem") || id.equals("minecraft:villager")
+          \t\t\t\t\t\t\t|| id.equals("minecraft:wandering_trader") || id.equals("minecraft:allay")
+          \t\t\t\t\t\t\t|| id.equals("minecraft:goat") || id.equals("minecraft:fox")
+          \t\t\t\t\t\t\t|| id.equals("minecraft:cat") || id.equals("minecraft:wolf")
+          \t\t\t\t\t\t\t|| id.equals("minecraft:panda") || id.equals("minecraft:polar_bear")
+          \t\t\t\t\t\t\t|| id.equals("minecraft:dolphin") || id.equals("minecraft:bat")) return false;
+          \t\t\t\t\tif (category == MobCategory.CREATURE || category == MobCategory.WATER_AMBIENT
+          \t\t\t\t\t\t\t|| category == MobCategory.WATER_CREATURE || category == MobCategory.UNDERGROUND_WATER_CREATURE) {
+          \t\t\t\t\t\treturn id.equals("minecraft:cow") || id.equals("minecraft:pig")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:sheep") || id.equals("minecraft:chicken")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:rabbit") || id.equals("minecraft:mooshroom")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:horse") || id.equals("minecraft:donkey")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:mule") || id.equals("minecraft:llama")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:trader_llama") || id.equals("minecraft:bee")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:turtle") || id.equals("minecraft:armadillo")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:sniffer") || id.equals("minecraft:cod")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:salmon") || id.equals("minecraft:pufferfish")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:tropical_fish") || id.equals("minecraft:squid")
+          \t\t\t\t\t\t\t\t|| id.equals("minecraft:glow_squid");
+          \t\t\t\t\t}
+          \t\t\t\t\treturn true;
           \t\t\t\t})
           \t\t\t\t.sorted(Comparator.comparing(type -> type.getDescription().getString()))
           \t\t\t\t.toList();
@@ -539,7 +561,7 @@ jobs:
           \t\t\tString id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
           \t\t\tcontainer.setItem(1 + i - start, icon(spawnEggFor(id),
           \t\t\t\t\tt(type.getDescription().getString(), ChatFormatting.WHITE),
-          \t\t\t\t\tlines(kv("Cost", "100 emeralds"), t("Click to switch this spawner.", ChatFormatting.YELLOW))));
+          \t\t\t\t\tlines(kv("Cost", "100 emeralds"))));
           \t\t}
           \t\tif (mobPage > 0) container.setItem(MOB_PREVIOUS, icon(Items.ARROW,
           \t\t\t\tt("Previous Page", ChatFormatting.YELLOW), lines(t("Browse earlier mobs.", ChatFormatting.GRAY))));
@@ -600,7 +622,7 @@ jobs:
           '''
           s = s.replace(insert_before, methods + insert_before, 1)
           path.write_text(s)
-          print("Added a paginated 100-emerald mob selector. It includes all mob categories except ambient/misc entities and excludes Ender Dragon, Wither and Warden; spawner progression is preserved.")
+          print("Added a paginated 100-emerald mob selector filtered to useful drops; excludes no-drop mobs, bosses and passive mobs without useful food/crafting drops. Spawner progression is preserved.")
           PY
 
       - name: Upload source project for feature work
