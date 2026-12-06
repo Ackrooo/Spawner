@@ -191,6 +191,36 @@ jobs:
           git apply --check /tmp/spawner-stack-carry.patch
           git apply /tmp/spawner-stack-carry.patch
 
+      - name: Correct carried spawner data component for this Minecraft version
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("src/main/java/dev/spawnerevo")
+          logic = root / "SpawnerLogic.java"
+          s = logic.read_text()
+          s = s.replace("DataComponents.BLOCK_ENTITY_DATA", "DataComponents.CUSTOM_DATA")
+          s = s.replace("ntity .putString", "entity.putString")
+          s = s.replace('spawnData.put("ntity ", ntity );', 'spawnData.put("entity", entity);')
+          s = s.replace('blockData.putString("SpawnerEvolutionData", SpawnerStore.encodeCarry(level, d));', 'blockData.putString("mobId", d.mobId);\n\t\tblockData.putString("SpawnerEvolutionData", SpawnerStore.encodeCarry(level, d));')
+          logic.write_text(s)
+          store = root / "SpawnerStore.java"
+          s = store.read_text().replace("DataComponents.BLOCK_ENTITY_DATA", "DataComponents.CUSTOM_DATA")
+          s = s.replace('return tag.getCompoundOrEmpty("SpawnData").getCompoundOrEmpty("entity").getString("id").orElse("");', 'return tag.getString("mobId").orElse("");')
+          s = s.replace('restored.lastTick = -1;', 'restored.lastTick = -1;\n\t\t\trestored.nextTypeCheck = Long.MAX_VALUE;')
+          store.write_text(s)
+          evolution = root / "SpawnerEvolution.java"
+          s = evolution.read_text().replace('if (isSpawnEgg(held)) return InteractionResult.PASS;', '''if (isSpawnEgg(held)) {
+              if (world instanceof ServerLevel level) {
+                SpawnerData data = SpawnerStore.get(level, pos);
+                if (data != null) data.nextTypeCheck = 0;
+              }
+              return InteractionResult.PASS;
+          }''')
+          evolution.write_text(s)
+          print("Corrected custom data component, carried mob ID, and spawn-egg refresh.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
