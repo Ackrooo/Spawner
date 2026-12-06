@@ -728,6 +728,78 @@ jobs:
           print("Added level-5 Flame (level I), persisted it with spawner data, and cooks eligible vanilla food drops.")
           PY
 
+      - name: Show Flame only for mobs with cookable food drops
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("src/main/java/dev/spawnerevo/SpawnerMenu.java")
+          s = path.read_text()
+
+          helper_anchor = "\tprivate boolean unlocked(int e) {"
+          helper = """\tprivate boolean supportsFlame(String mobId) {
+          \t\treturn switch (mobId) {
+          \t\t\tcase "minecraft:pig", "minecraft:cow", "minecraft:sheep", "minecraft:chicken",
+          \t\t\t\t\t"minecraft:rabbit", "minecraft:mooshroom", "minecraft:hoglin",
+          \t\t\t\t\t"minecraft:polar_bear", "minecraft:guardian", "minecraft:elder_guardian",
+          \t\t\t\t\t"minecraft:cod", "minecraft:salmon" -> true;
+          \t\t\tdefault -> false;
+          \t\t};
+          \t}
+
+          """
+          if "private boolean supportsFlame(String mobId)" not in s:
+              if s.count(helper_anchor) != 1:
+                  raise SystemExit("Could not locate enchantment unlock helper.")
+              s = s.replace(helper_anchor, helper + helper_anchor, 1)
+
+          old = """\t\tfor (int e = 0; e < 4; e++) {
+          \t\t\tboolean open = unlocked(e);"""
+          new = """\t\tfor (int e = 0; e < 4; e++) {
+          \t\t\tif (e == 3 && !supportsFlame(d.mobId)) continue;
+          \t\t\tboolean open = unlocked(e);"""
+          if old not in s:
+              raise SystemExit("Could not locate enchantment progression display loop.")
+          s = s.replace(old, new, 1)
+
+          old = "\t\tfor (int e = 0; e < 3; e++) container.setItem(S_ENCH + e, enchantSlotIcon(e, cfg));"
+          new = """\t\tfor (int e = 0; e < 4; e++) {
+          \t\t\tif (e == 3 && !supportsFlame(d.mobId)) {
+          \t\t\t\tcontainer.setItem(S_ENCH + e, ItemStack.EMPTY);
+          \t\t\t\tcontinue;
+          \t\t\t}
+          \t\t\tcontainer.setItem(S_ENCH + e, enchantSlotIcon(e, cfg));
+          \t\t}"""
+          if old not in s:
+              raise SystemExit("Could not locate the three-slot enchantment rendering loop.")
+          s = s.replace(old, new, 1)
+
+          old = """\tprivate void clickEnchantSlot(ServerPlayer sp, int e, boolean shift) {
+          \t\tif (!unlocked(e)) {"""
+          new = """\tprivate void clickEnchantSlot(ServerPlayer sp, int e, boolean shift) {
+          \t\tif (e == 3 && !supportsFlame(d.mobId)) return;
+          \t\tif (!unlocked(e)) {"""
+          if old not in s:
+              raise SystemExit("Could not locate enchantment click handler.")
+          s = s.replace(old, new, 1)
+
+          old = """\tprivate boolean install(ServerPlayer sp, int e, ItemStack book) {
+          \t\tItemEnchantments stored"""
+          new = """\tprivate boolean install(ServerPlayer sp, int e, ItemStack book) {
+          \t\tif (e == 3 && !supportsFlame(d.mobId)) {
+          \t\t\tfail(sp, "Flame is only available for mobs with cookable food drops.");
+          \t\t\treturn false;
+          \t\t}
+          \t\tItemEnchantments stored"""
+          if old not in s:
+              raise SystemExit("Could not locate enchantment installation handler.")
+          s = s.replace(old, new, 1)
+
+          path.write_text(s)
+          print("Flame paper/book slot is now visible only for mobs with cookable food drops; unsupported mobs cannot install it through clicks or shift-click.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
