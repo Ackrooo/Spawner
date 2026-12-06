@@ -443,6 +443,166 @@ jobs:
           print("Added a persistent 5,000-XP bonus stack counter at max level and drops one carried spawner item per stack member.")
           PY
 
+      - name: Add emerald mob selector (all non-boss, non-ambient mobs)
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("src/main/java/dev/spawnerevo/SpawnerMenu.java")
+          s = path.read_text()
+
+          def replace_once(old, new, label):
+              global s
+              if s.count(old) != 1:
+                  raise SystemExit(f"Expected exactly one {label} anchor; refusing to build.")
+              s = s.replace(old, new, 1)
+
+          replace_once(
+              "import net.minecraft.world.entity.EntityType;\n",
+              "import net.minecraft.world.entity.EntityType;\nimport net.minecraft.world.entity.MobCategory;\nimport net.minecraft.world.level.block.entity.SpawnerBlockEntity;\nimport java.util.Comparator;\n",
+              "mob selector imports")
+
+          replace_once(
+              "\tprivate int tickCounter;\n",
+              "\tprivate int tickCounter;\n\tprivate boolean selectingMob;\n\tprivate int mobPage;\n\tprivate static final int MOB_PAGE_SIZE = 45;\n\tprivate static final int MOB_BACK = 0;\n\tprivate static final int MOB_PREVIOUS = 52;\n\tprivate static final int MOB_NEXT = 53;\n",
+              "mob selector state")
+
+          replace_once(
+              "\t\tif (slotId >= 0 && slotId < GUI_SLOTS) {\n",
+              "\t\tif (slotId >= 0 && slotId < GUI_SLOTS) {\n",
+              "GUI click entry")
+
+          replace_once(
+              "\t\tif (slot == S_COLLECT) {\n",
+              """\t\tif (selectingMob) {
+          \t\t\thandleMobSelectorClick(sp, slot);
+          \t\t\treturn;
+          \t\t}
+          \t\tif (slot == S_INFO) {
+          \t\t\tselectingMob = true;
+          \t\t\tmobPage = 0;
+          \t\t} else if (slot == S_COLLECT) {
+          """,
+              "mob selector click routing")
+
+          replace_once(
+              "\tprivate void refresh() {\n\t\tSEConfig cfg = SpawnerEvolution.CONFIG;\n",
+              """\tprivate void refresh() {
+          \t\tif (selectingMob) {
+          \t\t\trefreshMobSelector();
+          \t\t\treturn;
+          \t\t}
+          \t\tSEConfig cfg = SpawnerEvolution.CONFIG;
+          """,
+              "mob selector refresh routing")
+
+          replace_once(
+              "\t\t\t\t\ttype == null ? t(\"Use a spawn egg to set a mob.\", ChatFormatting.RED)\n\t\t\t\t\t\t\t\t: t(\"Generates loot instead of mobs.\", ChatFormatting.DARK_GRAY))));",
+              """\t\t\t\t\t\ttype == null ? t("Use a spawn egg to set a mob.", ChatFormatting.RED)
+          \t\t\t\t\t\t\t\t: t("Generates loot instead of mobs.", ChatFormatting.DARK_GRAY),
+          \t\t\t\t\t\tt("Click to change mob type (100 emeralds).", ChatFormatting.YELLOW))));""",
+              "mob selector info lore")
+
+          insert_before = "\tprivate void refreshUpgrade(SEConfig cfg) {\n"
+          if s.count(insert_before) != 1:
+              raise SystemExit("Mob selector method insertion point missing.")
+          methods = r'''\tprivate List<EntityType<?>> selectableMobs() {
+          \t\treturn BuiltInRegistries.ENTITY_TYPE.stream()
+          \t\t\t\t.filter(type -> type.getCategory() != MobCategory.MISC && type.getCategory() != MobCategory.AMBIENT)
+          \t\t\t\t.filter(type -> {
+          \t\t\t\t\tString id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+          \t\t\t\t\treturn !id.equals("minecraft:ender_dragon")
+          \t\t\t\t\t\t\t&& !id.equals("minecraft:wither")
+          \t\t\t\t\t\t\t&& !id.equals("minecraft:warden");
+          \t\t\t\t})
+          \t\t\t\t.sorted(Comparator.comparing(type -> type.getDescription().getString()))
+          \t\t\t\t.toList();
+          \t}
+
+          \tprivate void refreshMobSelector() {
+          \t\tfor (int i = 0; i < GUI_SLOTS; i++) container.setItem(i, ItemStack.EMPTY);
+          \t\tList<EntityType<?>> mobs = selectableMobs();
+          \t\tint pages = Math.max(1, (mobs.size() + MOB_PAGE_SIZE - 1) / MOB_PAGE_SIZE);
+          \t\tmobPage = Math.max(0, Math.min(mobPage, pages - 1));
+          \t\tcontainer.setItem(MOB_BACK, icon(Items.ARROW, t("Back", ChatFormatting.YELLOW),
+          \t\t\t\tlines(t("Return to the spawner menu.", ChatFormatting.GRAY))));
+          \t\tcontainer.setItem(4, icon(Items.EMERALD, t("Change Mob Type", ChatFormatting.GOLD),
+          \t\t\t\tlines(t("Cost: 100 emeralds per change.", ChatFormatting.YELLOW),
+          \t\t\t\t\t\tt("Choose any non-boss, non-ambient mob.", ChatFormatting.GRAY),
+          \t\t\t\t\t\tt("Your level, XP, stack and enchantments stay.", ChatFormatting.GREEN),
+          \t\t\t\t\t\tkv("Page", (mobPage + 1) + " / " + pages))));
+          \t\tint start = mobPage * MOB_PAGE_SIZE;
+          \t\tint end = Math.min(mobs.size(), start + MOB_PAGE_SIZE);
+          \t\tfor (int i = start; i < end; i++) {
+          \t\t\tEntityType<?> type = mobs.get(i);
+          \t\t\tString id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+          \t\t\tcontainer.setItem(1 + i - start, icon(spawnEggFor(id),
+          \t\t\t\t\tt(type.getDescription().getString(), ChatFormatting.WHITE),
+          \t\t\t\t\tlines(kv("Cost", "100 emeralds"), t("Click to switch this spawner.", ChatFormatting.YELLOW))));
+          \t\t}
+          \t\tif (mobPage > 0) container.setItem(MOB_PREVIOUS, icon(Items.ARROW,
+          \t\t\t\tt("Previous Page", ChatFormatting.YELLOW), lines(t("Browse earlier mobs.", ChatFormatting.GRAY))));
+          \t\tif (mobPage + 1 < pages) container.setItem(MOB_NEXT, icon(Items.ARROW,
+          \t\t\t\tt("Next Page", ChatFormatting.YELLOW), lines(t("Browse more mobs.", ChatFormatting.GRAY))));
+          \t}
+
+          \tprivate void handleMobSelectorClick(ServerPlayer sp, int slot) {
+          \t\tif (slot == MOB_BACK) {
+          \t\t\tselectingMob = false;
+          \t\t\trefresh();
+          \t\t\treturn;
+          \t\t}
+          \t\tList<EntityType<?>> mobs = selectableMobs();
+          \t\tint pages = Math.max(1, (mobs.size() + MOB_PAGE_SIZE - 1) / MOB_PAGE_SIZE);
+          \t\tif (slot == MOB_PREVIOUS && mobPage > 0) {
+          \t\t\tmobPage--;
+          \t\t\trefresh();
+          \t\t\treturn;
+          \t\t}
+          \t\tif (slot == MOB_NEXT && mobPage + 1 < pages) {
+          \t\t\tmobPage++;
+          \t\t\trefresh();
+          \t\t\treturn;
+          \t\t}
+          \t\tif (slot < 1 || slot > MOB_PAGE_SIZE) return;
+          \t\tint index = mobPage * MOB_PAGE_SIZE + slot - 1;
+          \t\tif (index >= mobs.size()) return;
+          \t\tif (countItem(Items.EMERALD) < 100) {
+          \t\t\tfail(sp, "You need 100 emeralds to change this spawner's mob.");
+          \t\t\treturn;
+          \t\t}
+          \t\tEntityType<?> selected = mobs.get(index);
+          \t\tString selectedId = BuiltInRegistries.ENTITY_TYPE.getKey(selected).toString();
+          \t\tint left = 100;
+          \t\tfor (int i = 0; i < Math.min(36, playerInv.getContainerSize()) && left > 0; i++) {
+          \t\t\tItemStack stack = playerInv.getItem(i);
+          \t\t\tif (!stack.is(Items.EMERALD)) continue;
+          \t\t\tint take = Math.min(left, stack.getCount());
+          \t\t\tstack.shrink(take);
+          \t\t\tleft -= take;
+          \t\t}
+          \t\tplayerInv.setChanged();
+          \t\td.mobId = selectedId;
+          \t\tif (level.getBlockEntity(pos) instanceof SpawnerBlockEntity spawner) {
+          \t\t\tspawner.getSpawner().setEntityId(selected, level, level.getRandom(), pos);
+          \t\t\tspawner.setChanged();
+          \t\t\tlevel.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
+          \t\t}
+          \t\td.nextTypeCheck = Long.MAX_VALUE;
+          \t\tSpawnerStore.markDirty();
+          \t\tselectingMob = false;
+          \t\tlevel.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1.0F, 1.0F);
+          \t\tmsg(sp, "Spawner changed to " + selected.getDescription().getString() + "!", ChatFormatting.GREEN);
+          \t\trefresh();
+          \t}
+
+          '''
+          s = s.replace(insert_before, methods + insert_before, 1)
+          path.write_text(s)
+          print("Added a paginated 100-emerald mob selector. It includes all mob categories except ambient/misc entities and excludes Ender Dragon, Wither and Warden; spawner progression is preserved.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
