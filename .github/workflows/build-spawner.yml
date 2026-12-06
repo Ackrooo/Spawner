@@ -460,7 +460,7 @@ jobs:
 
           replace_once(
               "import net.minecraft.world.entity.EntityType;\n",
-              "import net.minecraft.world.entity.EntityType;\nimport net.minecraft.world.entity.MobCategory;\nimport net.minecraft.world.level.block.entity.SpawnerBlockEntity;\nimport java.util.Comparator;\n",
+              "import net.minecraft.world.entity.EntityType;\nimport net.minecraft.world.entity.MobCategory;\nimport net.minecraft.world.level.block.entity.SpawnerBlockEntity;\nimport java.util.Comparator;\nimport java.util.HashMap;\nimport java.util.Map;\nimport net.minecraft.resources.ResourceLocation;\n",
               "mob selector imports")
 
           replace_once(
