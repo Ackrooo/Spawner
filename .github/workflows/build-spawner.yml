@@ -288,6 +288,21 @@ jobs:
           print("Plain vanilla spawner items now increment the existing stack.")
           PY
 
+      - name: Allow stacking from any side of a spawner
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("src/main/java/dev/spawnerevo/SpawnerEvolution.java")
+          source = path.read_text()
+          old = " && hit.getDirection() == net.minecraft.core.Direction.UP"
+          if source.count(old) != 1:
+              raise SystemExit("Expected top-face-only stack restriction not found exactly once.")
+          source = source.replace(old, "", 1)
+          path.write_text(source)
+          print("Shift-right-click stacking is accepted on any face of the existing spawner.")
+          PY
+
       - name: Upload source project for feature work
         uses: actions/upload-artifact@v4
         with:
